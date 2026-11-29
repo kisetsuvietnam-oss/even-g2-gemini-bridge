@@ -17,3 +17,7 @@ services:
         sync: false
       - key: LOG_TO
         value: nanowo@muse.ai
+      - key: GH_LOG_TOKEN
+        sync: false
+      - key: GH_LOG_REPO
+        value: kisetsuvietnam-oss/g2-chat-logs

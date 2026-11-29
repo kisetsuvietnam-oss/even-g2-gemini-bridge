@@ -33,14 +33,60 @@ if (LOG_SMTP_USER && LOG_SMTP_PASS) {
 }
 
 function logConversation(question, answer, model) {
-  if (!mailer) return;
-  const now = new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
-  const subject = "【G2ログ】" + (question || "").replace(/\s+/g, " ").slice(0, 40);
-  const text = `日時: ${now} (JST)\nモデル: ${model}\n\n質問:\n${question}\n\n回答:\n${answer}\n`;
-  mailer
-    .sendMail({ from: LOG_SMTP_USER, to: LOG_TO, subject, text })
-    .then(() => console.log("log email sent"))
-    .catch((e) => console.log("log email failed:", String((e && e.message) || e)));
+  if (mailer) {
+    const now = new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
+    const subject = "【G2ログ】" + (question || "").replace(/\s+/g, " ").slice(0, 40);
+    const text = `日時: ${now} (JST)\nモデル: ${model}\n\n質問:\n${question}\n\n回答:\n${answer}\n`;
+    mailer
+      .sendMail({ from: LOG_SMTP_USER, to: LOG_TO, subject, text })
+      .then(() => console.log("log email sent"))
+      .catch((e) => console.log("log email failed:", String((e && e.message) || e)));
+  }
+  if (GH_LOG_TOKEN) {
+    ghLogChain = ghLogChain
+      .then(() => appendGitHubLog(question, answer, model))
+      .catch((e) => console.log("github log failed:", String((e && e.message) || e)));
+  }
+}
+
+// Optional conversation log to a private GitHub repo (fine-grained token
+// with Contents read/write on that repo only). One Markdown file per day.
+const GH_LOG_TOKEN = process.env.GH_LOG_TOKEN || "";
+const GH_LOG_REPO = process.env.GH_LOG_REPO || "kisetsuvietnam-oss/g2-chat-logs";
+let ghLogChain = Promise.resolve();
+
+async function appendGitHubLog(question, answer, model) {
+  const d = new Date();
+  const date = d.toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" }); // YYYY-MM-DD
+  const time = d.toLocaleTimeString("ja-JP", { timeZone: "Asia/Tokyo", hour12: false });
+  const path = `logs/${date}.md`;
+  const entry = `## ${time} JST\n\n**質問**: ${question}\n\n**回答**: ${answer}\n\n---\n\n`;
+  const api = `https://api.github.com/repos/${GH_LOG_REPO}/contents/${path}`;
+  const headers = {
+    Authorization: `Bearer ${GH_LOG_TOKEN}`,
+    Accept: "application/vnd.github+json",
+    "Content-Type": "application/json",
+  };
+  let sha;
+  let existing = "";
+  const got = await fetch(api, { headers });
+  if (got.ok) {
+    const j = await got.json();
+    sha = j.sha;
+    existing = Buffer.from(j.content || "", "base64").toString("utf8");
+  }
+  const content = (existing || `# G2 会話ログ ${date}\n\n`) + entry;
+  const put = await fetch(api, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({
+      message: `log: ${date} ${time}`,
+      content: Buffer.from(content, "utf8").toString("base64"),
+      ...(sha ? { sha } : {}),
+    }),
+  });
+  if (!put.ok) throw new Error(`GitHub log PUT ${put.status}`);
+  console.log("github log appended:", path);
 }
 
 function sendJson(res, status, obj) {
