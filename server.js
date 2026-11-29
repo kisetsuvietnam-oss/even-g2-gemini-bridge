@@ -2,8 +2,9 @@
 // Minimal OpenAI-compatible bridge to the Gemini API.
 // Sits behind an OpenAI-compatible client (e.g. Even Realities G2's AI
 // agent setting) and answers with Gemini. Zero dependencies.
-// Note: streaming responses are not supported yet; requests are answered
-// with a single JSON response.
+// Notes: any POST path is treated as a chat completion (some clients POST
+// to the root URL exactly as configured). If the client asks for streaming
+// (stream: true), the full answer is sent as one SSE chunk.
 
 const http = require("http");
 
@@ -68,7 +69,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && req.url === "/v1/models") {
       return sendJson(res, 200, { object: "list", data: [{ id: DEFAULT_MODEL, object: "model" }] });
     }
-    if (req.method === "POST" && req.url === "/v1/chat/completions") {
+    if (req.method === "POST") {
       if (BRIDGE_API_KEY) {
         const auth = req.headers.authorization || "";
         if (auth !== `Bearer ${BRIDGE_API_KEY}`) {
@@ -80,11 +81,21 @@ const server = http.createServer(async (req, res) => {
       }
       const body = JSON.parse((await readBody(req)) || "{}");
       const model = body.model && body.model.startsWith("gemini") ? body.model : DEFAULT_MODEL;
+      console.log(`chat request: path=${req.url} model=${model} stream=${!!body.stream} messages=${(body.messages || []).length}`);
       const text = await askGemini(model, body.messages);
+      const created = Math.floor(Date.now() / 1000);
+      if (body.stream) {
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+        const chunk = (choices) =>
+          "data: " + JSON.stringify({ id: "chatcmpl-g2bridge", object: "chat.completion.chunk", created, model, choices }) + "\n\n";
+        res.write(chunk([{ index: 0, delta: { role: "assistant", content: text }, finish_reason: null }]));
+        res.write(chunk([{ index: 0, delta: {}, finish_reason: "stop" }]));
+        return res.end("data: [DONE]\n\n");
+      }
       return sendJson(res, 200, {
         id: "chatcmpl-g2bridge",
         object: "chat.completion",
-        created: Math.floor(Date.now() / 1000),
+        created,
         model,
         choices: [
           { index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" },
