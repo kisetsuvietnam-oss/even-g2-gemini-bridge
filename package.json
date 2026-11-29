@@ -1,0 +1,13 @@
+{
+  "name": "even-g2-gemini-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Minimal OpenAI-compatible bridge from Even Realities G2 to the Gemini API",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: even-g2-gemini-bridge
+    env: node
+    plan: free
+    startCommand: node server.js
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: BRIDGE_API_KEY
+        sync: false
