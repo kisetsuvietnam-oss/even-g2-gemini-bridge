@@ -11,3 +11,9 @@ services:
         value: gemini-3-flash-preview
       - key: BRIDGE_API_KEY
         sync: false
+      - key: LOG_SMTP_USER
+        sync: false
+      - key: LOG_SMTP_PASS
+        sync: false
+      - key: LOG_TO
+        value: nanowo@muse.ai

@@ -13,6 +13,36 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
 const BRIDGE_API_KEY = process.env.BRIDGE_API_KEY || ""; // optional
 
+// Optional conversation log by email (Gmail SMTP with an app password).
+// Set LOG_SMTP_USER + LOG_SMTP_PASS to enable. Failures never block replies.
+const LOG_SMTP_USER = process.env.LOG_SMTP_USER || "";
+const LOG_SMTP_PASS = process.env.LOG_SMTP_PASS || "";
+const LOG_TO = process.env.LOG_TO || "nanowo@muse.ai";
+let mailer = null;
+if (LOG_SMTP_USER && LOG_SMTP_PASS) {
+  try {
+    mailer = require("nodemailer").createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: { user: LOG_SMTP_USER, pass: LOG_SMTP_PASS },
+    });
+  } catch (e) {
+    console.log("mailer init failed:", String((e && e.message) || e));
+  }
+}
+
+function logConversation(question, answer, model) {
+  if (!mailer) return;
+  const now = new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
+  const subject = "【G2ログ】" + (question || "").replace(/\s+/g, " ").slice(0, 40);
+  const text = `日時: ${now} (JST)\nモデル: ${model}\n\n質問:\n${question}\n\n回答:\n${answer}\n`;
+  mailer
+    .sendMail({ from: LOG_SMTP_USER, to: LOG_TO, subject, text })
+    .then(() => console.log("log email sent"))
+    .catch((e) => console.log("log email failed:", String((e && e.message) || e)));
+}
+
 function sendJson(res, status, obj) {
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(obj));
@@ -83,6 +113,8 @@ const server = http.createServer(async (req, res) => {
       const model = body.model && body.model.startsWith("gemini") ? body.model : DEFAULT_MODEL;
       console.log(`chat request: path=${req.url} model=${model} stream=${!!body.stream} messages=${(body.messages || []).length}`);
       const text = await askGemini(model, body.messages);
+      const lastUser = [...(body.messages || [])].reverse().find((m) => m.role === "user");
+      logConversation(lastUser && typeof lastUser.content === "string" ? lastUser.content : "", text, model);
       const created = Math.floor(Date.now() / 1000);
       if (body.stream) {
         res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
