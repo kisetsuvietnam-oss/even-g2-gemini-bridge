@@ -1,0 +1,9 @@
+# Secrets
+.env
+.env.*
+
+# Node
+node_modules/
+
+# OS / editor
+.DS_Store
