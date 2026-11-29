@@ -8,6 +8,6 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3-flash-preview
       - key: BRIDGE_API_KEY
         sync: false

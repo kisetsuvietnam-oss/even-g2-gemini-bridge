@@ -9,7 +9,7 @@ const http = require("http");
 
 const PORT = process.env.PORT || 3000;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
 const BRIDGE_API_KEY = process.env.BRIDGE_API_KEY || ""; // optional
 
 function sendJson(res, status, obj) {
