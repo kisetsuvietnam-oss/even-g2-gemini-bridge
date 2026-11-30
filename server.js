@@ -122,8 +122,21 @@ function toGeminiContents(messages) {
 
 async function askGemini(model, messages) {
   const { contents, systemText } = toGeminiContents(messages);
-  const payload = { contents };
-  if (systemText) payload.systemInstruction = { parts: [{ text: systemText }] };
+  // The Gemini API does not tell the model today's date, so inject the
+  // current JST date/time into the system instruction on every request.
+  const nowJst = new Date().toLocaleString("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const dateLine = `現在の日時: ${nowJst}（日本時間）。「今日」「明日」「今」などの日付・時刻に関する質問には、必ずこの日時を基準に答えてください。`;
+  const fullSystem = systemText ? `${dateLine}\n${systemText}` : dateLine;
+  const payload = { contents, systemInstruction: { parts: [{ text: fullSystem }] } };
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
   const r = await fetch(url, {
     method: "POST",
